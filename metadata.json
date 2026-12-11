@@ -1,0 +1,6 @@
+{
+  "name": "WhatsApp AI Assistant",
+  "description": "Native Android WhatsApp AI Voice Assistant that captures permitted notifications, summarizes conversations, announces important alerts via Text-to-Speech, organizes tasks and files, and provides AI-powered search and daily digests.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
