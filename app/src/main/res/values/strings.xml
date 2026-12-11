@@ -1,3 +1,14 @@
 <resources>
     <string name="app_name">WhatsApp AI Assistant</string>
+    <string name="app_tagline">Listen • Summarize • Organize</string>
+    <string name="notification_listener_label">WhatsApp AI Notification Listener</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_chats">Chats</string>
+    <string name="nav_tasks">Tasks</string>
+    <string name="nav_files">Files</string>
+    <string name="nav_more">More</string>
+    <string name="ai_firebase_notice">Cloud Gemini AI features require Firebase. Currently running Local Offline Intelligence &amp; grounded sample enhancements.</string>
+    <string name="demo_data_notice">Demo mode active: Showing clearly labeled sample WhatsApp data alongside live notifications.</string>
+    <string name="permission_notification_access_title">Notification Access Required</string>
+    <string name="permission_notification_access_desc">WhatsApp AI Assistant reads only permitted WhatsApp notifications exposed by Android to announce alerts, extract tasks, and index shared filenames locally.</string>
 </resources>
