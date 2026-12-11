@@ -49,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,8 +62,6 @@ import com.example.ui.components.ScreenTopBar
 import com.example.ui.components.SearchBarField
 import com.example.ui.theme.AmberAccent
 import com.example.ui.theme.Dimensions
-import com.example.ui.theme.EmeraldBright
-import com.example.ui.theme.EmeraldPrimary
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -185,13 +182,13 @@ fun NotificationInboxScreen(
                                     modifier = Modifier
                                         .size(40.dp)
                                         .clip(CircleShape)
-                                        .background(EmeraldBright),
+                                        .background(MaterialTheme.colorScheme.primary),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Chat,
                                         contentDescription = msg.conversationName,
-                                        tint = Color.White,
+                                        tint = MaterialTheme.colorScheme.onPrimary,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -314,7 +311,7 @@ fun NotificationInboxScreen(
                         val selected = msg.priority == level.code
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = if (selected) EmeraldPrimary else MaterialTheme.colorScheme.surfaceVariant,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable { onOverridePriority(msg.id, level) }
@@ -322,7 +319,7 @@ fun NotificationInboxScreen(
                             Text(
                                 text = level.code,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }

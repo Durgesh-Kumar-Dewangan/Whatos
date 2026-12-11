@@ -91,10 +91,12 @@ import com.example.ui.screens.NotificationInboxScreen
 import com.example.ui.screens.NotificationSetupWizardScreen
 import com.example.ui.screens.SettingsPrivacyScreen
 import com.example.ui.screens.TasksRemindersScreen
+import com.example.ui.screens.ThemeStudioScreen
 import com.example.ui.screens.VoiceAssistantScreen
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.Dimensions
-import com.example.ui.theme.EmeraldContainer
-import com.example.ui.theme.EmeraldPrimary
+import com.example.ui.theme.LocalAppDesignStyle
+import com.example.ui.theme.ThemeCustomization
 import com.example.ui.theme.WhatsAppAssistantTheme
 import com.example.ui.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
@@ -111,7 +113,8 @@ class MainActivity : ComponentActivity() {
                 "DARK" -> true
                 else -> isSystemInDarkTheme()
             }
-            WhatsAppAssistantTheme(darkTheme = darkTheme) {
+            val customization = remember(settings) { ThemeCustomization.fromSettings(settings) }
+            WhatsAppAssistantTheme(darkTheme = darkTheme, customization = customization) {
                 WhatsAppAssistantRoot(viewModel = viewModel)
             }
         }
@@ -141,10 +144,29 @@ fun WhatsAppAssistantRoot(viewModel: MainViewModel) {
     val chatHistory by viewModel.chatHistory.collectAsStateWithLifecycle()
     val isAiThinking by viewModel.isAiThinking.collectAsStateWithLifecycle()
     val providerTestResult by viewModel.providerTestResult.collectAsStateWithLifecycle()
+    val testingProviderId by viewModel.testingProviderId.collectAsStateWithLifecycle()
     val hasDemoData by viewModel.hasDemoData.collectAsStateWithLifecycle()
     val statusFeedback by viewModel.statusFeedback.collectAsStateWithLifecycle()
     val isAppUnlocked by viewModel.isAppUnlocked.collectAsStateWithLifecycle()
     val isListenerBound by ListenerConnectionState.isServiceBound.collectAsStateWithLifecycle()
+
+    val activeCloudProvider = remember(settings.primaryProviderId, settings.configuredByokMasks, settings.cloudAiTransmissionEnabled) {
+        if (settings.primaryProviderId != "local_offline" &&
+            settings.cloudAiTransmissionEnabled &&
+            settings.primaryProviderId in settings.configuredByokMasks
+        ) {
+            viewModel.providers.firstOrNull { it.id == settings.primaryProviderId }
+        } else null
+    }
+    val activeAiBannerText = remember(activeCloudProvider, settings.providerModels) {
+        if (activeCloudProvider != null) {
+            val model = settings.providerModels[activeCloudProvider.id]?.ifBlank { activeCloudProvider.defaultModel }
+                ?: activeCloudProvider.defaultModel
+            "Active AI: ${activeCloudProvider.name} ($model • BYOK). Tap to change provider or test connection."
+        } else {
+            "Running Local Offline Intelligence. Tap to add your own API key (Gemini, OpenAI, Claude, Groq & more)."
+        }
+    }
 
     var isNotifAccessGranted by remember { mutableStateOf(viewModel.checkNotificationPermission()) }
     val isWhatsAppInstalled = remember { viewModel.isWhatsAppInstalled() }
@@ -215,16 +237,17 @@ fun WhatsAppAssistantRoot(viewModel: MainViewModel) {
                     }
                 }
                 val drawerEntries = listOf(
-                    AppRoute.Home to Icons.Default.Home,
-                    AppRoute.Groups to Icons.Default.ChatBubble,
-                    AppRoute.Inbox to Icons.Default.Notifications,
-                    AppRoute.AskAi to Icons.Default.AutoAwesome,
-                    AppRoute.Tasks to Icons.Default.CheckCircle,
-                    AppRoute.Files to Icons.Default.Folder,
-                    AppRoute.Digest to Icons.Default.Description,
-                    AppRoute.Voice to Icons.Default.Mic,
-                    AppRoute.Providers to Icons.Default.Tune,
-                    AppRoute.Settings to Icons.Default.Settings
+                    AppRoute.Home to AppIcons.home(true),
+                    AppRoute.Groups to AppIcons.chats(true),
+                    AppRoute.Inbox to AppIcons.notifications(),
+                    AppRoute.AskAi to AppIcons.askAi(),
+                    AppRoute.Tasks to AppIcons.tasks(true),
+                    AppRoute.Files to AppIcons.files(true),
+                    AppRoute.Digest to AppIcons.summary(),
+                    AppRoute.Voice to AppIcons.voice(),
+                    AppRoute.Providers to AppIcons.tune(),
+                    AppRoute.ThemeStudio to AppIcons.palette(),
+                    AppRoute.Settings to AppIcons.settings()
                 )
                 drawerEntries.forEach { (route, icon) ->
                     NavigationDrawerItem(
@@ -252,27 +275,36 @@ fun WhatsAppAssistantRoot(viewModel: MainViewModel) {
                             containerColor = MaterialTheme.colorScheme.surface,
                             modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
                         ) {
+                            val design = LocalAppDesignStyle.current
                             PrimaryBottomNavItems.forEach { item ->
                                 val selected = currentRoute == item.route.route ||
                                     (item.route == AppRoute.Settings && currentRoute in listOf(
                                         AppRoute.Voice.route,
                                         AppRoute.Providers.route,
+                                        AppRoute.ThemeStudio.route,
                                         AppRoute.SetupWizard.route
                                     ))
+                                val navIcon = when (item.route) {
+                                    AppRoute.Home -> AppIcons.home(selected)
+                                    AppRoute.Groups -> AppIcons.chats(selected)
+                                    AppRoute.Tasks -> AppIcons.tasks(selected)
+                                    AppRoute.Files -> AppIcons.files(selected)
+                                    else -> AppIcons.more()
+                                }
                                 NavigationBarItem(
                                     selected = selected,
                                     onClick = { navigateTo(item.route) },
                                     icon = {
                                         Icon(
-                                            imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                            imageVector = navIcon,
                                             contentDescription = item.label
                                         )
                                     },
                                     label = { Text(item.label) },
                                     colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = EmeraldPrimary,
-                                        selectedTextColor = EmeraldPrimary,
-                                        indicatorColor = EmeraldContainer
+                                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        selectedTextColor = design.readableAccentText,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
                                     ),
                                     modifier = Modifier.testTag(item.testTag)
                                 )
@@ -378,6 +410,8 @@ fun WhatsAppAssistantRoot(viewModel: MainViewModel) {
                                 AskAiScreen(
                                     chatHistory = chatHistory,
                                     isThinking = isAiThinking,
+                                    aiStatusMessage = activeAiBannerText,
+                                    onConfigureAi = { navigateTo(AppRoute.Providers) },
                                     onBack = { navController.popBackStack() },
                                     onAskQuestion = viewModel::askQuestion,
                                     onCreateTaskFromSuggestion = { title ->
@@ -425,6 +459,8 @@ fun WhatsAppAssistantRoot(viewModel: MainViewModel) {
                             composable(AppRoute.Digest.route) {
                                 DailyDigestScreen(
                                     summaries = summaries,
+                                    aiStatusMessage = activeAiBannerText,
+                                    onConfigureAi = { navigateTo(AppRoute.Providers) },
                                     onBack = { navController.popBackStack() },
                                     onGenerateDigest = { interval -> viewModel.generateDailyDigest(interval) },
                                     onListenFullSummary = viewModel::readFullDailySummary
@@ -468,9 +504,15 @@ fun WhatsAppAssistantRoot(viewModel: MainViewModel) {
                                     providers = viewModel.providers,
                                     aiUsage = aiUsage,
                                     testResult = providerTestResult,
+                                    testingProviderId = testingProviderId,
                                     onBack = { navController.popBackStack() },
                                     onToggleProvider = viewModel::toggleProviderEnabled,
                                     onSelectPrimary = viewModel::setPrimaryProvider,
+                                    onToggleCloudAi = { enabled ->
+                                        viewModel.updatePrivacySettings(cloudAiConsent = enabled)
+                                    },
+                                    onSaveByokConfig = viewModel::saveProviderByokConfig,
+                                    onClearByokKey = viewModel::clearProviderByokKey,
                                     onMoveFallback = viewModel::moveFallbackProvider,
                                     onTestProvider = viewModel::testProvider,
                                     onUpdateDailyLimit = viewModel::updateDailyAiLimit
@@ -487,6 +529,15 @@ fun WhatsAppAssistantRoot(viewModel: MainViewModel) {
                                     onBack = { navController.popBackStack() },
                                     onNavigate = navigateTo,
                                     onSetDarkMode = viewModel::setDarkMode,
+                                    onSelectThemePreset = { preset ->
+                                        viewModel.updateThemeAppearance(
+                                            themePreset = preset.name,
+                                            customAccentArgb = 0L,
+                                            customSecondaryArgb = 0L,
+                                            cardCornerDp = -1f,
+                                            buttonCornerDp = -1f
+                                        )
+                                    },
                                     onUpdatePrivacy = viewModel::updatePrivacySettings,
                                     onEnableAppLock = viewModel::enableAppLock,
                                     onDisableAppLock = viewModel::disableAppLock,
@@ -495,6 +546,16 @@ fun WhatsAppAssistantRoot(viewModel: MainViewModel) {
                                     onLoadDemo = viewModel::loadDemoData,
                                     onClearDemo = viewModel::clearDemoData,
                                     onWipeAll = viewModel::wipeAllHistory
+                                )
+                            }
+
+                            composable(AppRoute.ThemeStudio.route) {
+                                ThemeStudioScreen(
+                                    settings = settings,
+                                    onBack = { navController.popBackStack() },
+                                    onSetDarkMode = viewModel::setDarkMode,
+                                    onUpdateAppearance = viewModel::updateThemeAppearance,
+                                    onResetAppearance = viewModel::resetThemeAppearance
                                 )
                             }
 
@@ -507,6 +568,7 @@ fun WhatsAppAssistantRoot(viewModel: MainViewModel) {
                                     onRefreshStatus = {
                                         isNotifAccessGranted = viewModel.checkNotificationPermission()
                                     },
+                                    onOpenAiProviders = { navigateTo(AppRoute.Providers) },
                                     onBack = { navController.popBackStack() }
                                 )
                             }
@@ -533,7 +595,7 @@ private fun AppLockGateScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(Icons.Default.Lock, contentDescription = "App Locked", tint = EmeraldPrimary, modifier = Modifier.padding(8.dp))
+            Icon(Icons.Default.Lock, contentDescription = "App Locked", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(8.dp))
             Text("WhatsApp AI Assistant Locked", style = MaterialTheme.typography.headlineSmall)
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(

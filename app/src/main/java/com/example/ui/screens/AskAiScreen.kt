@@ -5,7 +5,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,17 +47,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.FirebaseAiNoticeBanner
 import com.example.ui.components.ScreenTopBar
 import com.example.ui.components.SoundwaveLogoBadge
 import com.example.ui.theme.Dimensions
-import com.example.ui.theme.EmeraldBright
-import com.example.ui.theme.EmeraldPrimary
-import com.example.ui.theme.WhatsAppBubbleGreen
-import com.example.ui.theme.WhatsAppBubbleGreenDark
+import com.example.ui.theme.LocalAppDesignStyle
 import com.example.ui.viewmodel.ChatTurn
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -68,15 +63,17 @@ import java.util.Locale
 fun AskAiScreen(
     chatHistory: List<ChatTurn>,
     isThinking: Boolean,
+    aiStatusMessage: String = "Running Local Offline Intelligence. Tap to add your own API key in AI Providers.",
+    onConfigureAi: (() -> Unit)? = null,
     onBack: () -> Unit,
     onAskQuestion: (String) -> Unit,
     onCreateTaskFromSuggestion: (String) -> Unit,
     onOpenVoiceAssistant: () -> Unit
 ) {
+    val design = LocalAppDesignStyle.current
     var input by remember { mutableStateOf("") }
     var expandedCitationTurnId by remember { mutableStateOf<Long?>(null) }
-    val dark = isSystemInDarkTheme()
-    val timeFmt = SimpleDateFormat("h:mm a", Locale.getDefault())
+    val timeFmt = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
 
     val suggestions = listOf(
         "What did my manager say about the project?",
@@ -103,6 +100,8 @@ fun AskAiScreen(
         ) {
             FirebaseAiNoticeBanner(
                 visible = true,
+                message = aiStatusMessage,
+                onClick = onConfigureAi,
                 modifier = Modifier.padding(horizontal = Dimensions.ScreenPadding, vertical = 4.dp)
             )
 
@@ -135,7 +134,7 @@ fun AskAiScreen(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(16.dp, 4.dp, 16.dp, 16.dp),
-                                color = if (dark) WhatsAppBubbleGreenDark else WhatsAppBubbleGreen,
+                                color = design.userBubbleColor,
                                 modifier = Modifier.widthIn(max = 300.dp)
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
@@ -184,6 +183,14 @@ fun AskAiScreen(
                                             text = turn.text,
                                             style = MaterialTheme.typography.bodyMedium
                                         )
+                                        turn.noticeText?.takeIf { it.isNotBlank() }?.let { note ->
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Text(
+                                                text = note,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = design.readableAccentText
+                                            )
+                                        }
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
                                             text = timeFmt.format(Date(turn.timestamp)),
@@ -205,7 +212,7 @@ fun AskAiScreen(
                                         Surface(
                                             shape = RoundedCornerShape(20.dp),
                                             color = MaterialTheme.colorScheme.surface,
-                                            border = BorderStroke(1.dp, EmeraldPrimary.copy(alpha = 0.5f)),
+                                            border = BorderStroke(1.dp, design.readableAccentText.copy(alpha = 0.5f)),
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(20.dp))
                                                 .clickable {
@@ -220,13 +227,13 @@ fun AskAiScreen(
                                                 Icon(
                                                     Icons.Default.FormatListBulleted,
                                                     contentDescription = null,
-                                                    tint = EmeraldPrimary,
+                                                    tint = design.readableAccentText,
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                                 Text(
                                                     text = "Related Messages (${turn.citations.size})",
                                                     style = MaterialTheme.typography.labelMedium,
-                                                    color = EmeraldPrimary
+                                                    color = design.readableAccentText
                                                 )
                                             }
                                         }
@@ -235,7 +242,7 @@ fun AskAiScreen(
                                         Surface(
                                             shape = RoundedCornerShape(20.dp),
                                             color = MaterialTheme.colorScheme.surface,
-                                            border = BorderStroke(1.dp, EmeraldPrimary.copy(alpha = 0.5f)),
+                                            border = BorderStroke(1.dp, design.readableAccentText.copy(alpha = 0.5f)),
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(20.dp))
                                                 .clickable { onCreateTaskFromSuggestion(taskTitle) }
@@ -248,13 +255,13 @@ fun AskAiScreen(
                                                 Icon(
                                                     Icons.Default.AddTask,
                                                     contentDescription = null,
-                                                    tint = EmeraldPrimary,
+                                                    tint = design.readableAccentText,
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                                 Text(
                                                     text = "Create Task",
                                                     style = MaterialTheme.typography.labelMedium,
-                                                    color = EmeraldPrimary
+                                                    color = design.readableAccentText
                                                 )
                                             }
                                         }
@@ -297,7 +304,7 @@ fun AskAiScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Text("Searching local notification history...", style = MaterialTheme.typography.bodySmall)
+                            Text("Analyzing captured notification history...", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -331,7 +338,7 @@ fun AskAiScreen(
                     )
                     Surface(
                         shape = CircleShape,
-                        color = EmeraldBright,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .size(48.dp)
                             .testTag("ask_ai_send_btn")
@@ -348,7 +355,7 @@ fun AskAiScreen(
                             Icon(
                                 imageVector = if (input.isNotBlank()) Icons.AutoMirrored.Filled.Send else Icons.Default.Mic,
                                 contentDescription = if (input.isNotBlank()) "Send question" else "Voice input",
-                                tint = Color.White
+                                tint = MaterialTheme.colorScheme.onPrimary
                             )
                         }
                     }

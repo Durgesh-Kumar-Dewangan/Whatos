@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
@@ -35,7 +36,7 @@ import com.example.service.NotificationPermissionHelper
 import com.example.ui.components.AssistantCard
 import com.example.ui.components.ScreenTopBar
 import com.example.ui.theme.Dimensions
-import com.example.ui.theme.EmeraldPrimary
+import com.example.ui.theme.LocalAppDesignStyle
 
 @Composable
 fun NotificationSetupWizardScreen(
@@ -44,9 +45,12 @@ fun NotificationSetupWizardScreen(
     isListenerBound: Boolean,
     isWhatsAppInstalled: Boolean,
     onRefreshStatus: () -> Unit,
+    onOpenAiProviders: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val design = LocalAppDesignStyle.current
+    val savedKeyCount = settings.configuredByokMasks.size
 
     LifecycleResumeEffect(Unit) {
         onRefreshStatus()
@@ -65,7 +69,8 @@ fun NotificationSetupWizardScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .padding(padding)
+                .testTag("wizard_list"),
             contentPadding = PaddingValues(horizontal = Dimensions.ScreenPadding, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -78,7 +83,7 @@ fun NotificationSetupWizardScreen(
                         Icon(
                             imageVector = if (isNotificationAccessGranted) Icons.Default.CheckCircle else Icons.Default.Warning,
                             contentDescription = null,
-                            tint = if (isNotificationAccessGranted) EmeraldPrimary else MaterialTheme.colorScheme.error
+                            tint = if (isNotificationAccessGranted) design.readableAccentText else MaterialTheme.colorScheme.error
                         )
                         Column {
                             Text(
@@ -116,6 +121,7 @@ fun NotificationSetupWizardScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Button(
                         onClick = { NotificationPermissionHelper.openNotificationAccessSettings(context) },
+                        shape = design.buttonShape,
                         modifier = Modifier.testTag("wizard_open_settings_btn")
                     ) {
                         Icon(Icons.Default.Settings, contentDescription = null)
@@ -125,6 +131,7 @@ fun NotificationSetupWizardScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                     OutlinedButton(
                         onClick = { NotificationPermissionHelper.openAppDetailsSettings(context) },
+                        shape = design.buttonShape,
                         modifier = Modifier.testTag("wizard_open_app_info_btn")
                     ) {
                         Text("Open App Info (Allow Restricted Settings)")
@@ -144,6 +151,7 @@ fun NotificationSetupWizardScreen(
                             NotificationPermissionHelper.requestRebindIfGranted(context)
                             onRefreshStatus()
                         },
+                        shape = design.buttonShape,
                         modifier = Modifier.testTag("wizard_verify_btn")
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = null)
@@ -168,13 +176,36 @@ fun NotificationSetupWizardScreen(
                         Icon(
                             Icons.Default.NotificationsActive,
                             contentDescription = null,
-                            tint = if (settings.lastTestCaptureAt > 0L) EmeraldPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (settings.lastTestCaptureAt > 0L) design.readableAccentText else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
                             text = if (settings.lastTestCaptureAt > 0L) "Capture verified" else "Waiting for live notification event",
                             style = MaterialTheme.typography.labelLarge,
-                            color = if (settings.lastTestCaptureAt > 0L) EmeraldPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (settings.lastTestCaptureAt > 0L) design.readableAccentText else MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+            }
+
+            item {
+                WizardStepCard(
+                    stepNumber = 5,
+                    title = "Add Your AI API Keys (Optional • BYOK)",
+                    body = if (savedKeyCount > 0) {
+                        "$savedKeyCount encrypted provider key(s) configured. Manage Gemini, OpenAI, Claude, Groq, OpenRouter, Hugging Face, or custom HTTPS endpoints anytime."
+                    } else {
+                        "Local Offline Intelligence works right out of the box with no account. After setup, you can optionally add your own encrypted API key for Gemini, OpenAI, Claude, Groq, OpenRouter, Hugging Face, or any HTTPS OpenAI-compatible provider."
+                    }
+                ) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = onOpenAiProviders,
+                        shape = design.buttonShape,
+                        modifier = Modifier.testTag("wizard_open_providers_btn")
+                    ) {
+                        Icon(Icons.Default.Key, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Open AI Providers (Add API Keys)")
                     }
                 }
             }
@@ -189,8 +220,9 @@ private fun WizardStepCard(
     body: String,
     extra: @Composable () -> Unit = {}
 ) {
+    val design = LocalAppDesignStyle.current
     AssistantCard(modifier = Modifier.fillMaxWidth()) {
-        Text("Step $stepNumber: $title", style = MaterialTheme.typography.titleSmall, color = EmeraldPrimary)
+        Text("Step $stepNumber: $title", style = MaterialTheme.typography.titleSmall, color = design.readableAccentText)
         Spacer(modifier = Modifier.height(4.dp))
         Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         extra()

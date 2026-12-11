@@ -5,7 +5,12 @@ import com.example.data.local.entity.MessageEntity
 import com.example.data.local.entity.PriorityLevel
 import com.example.data.local.entity.SummaryEntity
 
-class DigestGenerator(private val database: AppDatabase) {
+import com.example.domain.ai.AiRepository
+
+class DigestGenerator(
+    private val database: AppDatabase,
+    private val aiRepository: AiRepository? = null
+) {
 
     suspend fun generateConsolidatedDigest(
         intervalLabel: String = "Manual",
@@ -18,10 +23,26 @@ class DigestGenerator(private val database: AppDatabase) {
         val generated = mutableListOf<SummaryEntity>()
 
         for ((convId, convMessages) in grouped) {
-            val summary = buildSummaryForGroup(convId, convMessages, intervalLabel)
-            if (summary != null) {
-                database.summaryDao().insert(summary)
-                generated.add(summary)
+            val baseSummary = buildSummaryForGroup(convId, convMessages, intervalLabel)
+            if (baseSummary != null) {
+                val repo = aiRepository
+                val enriched = if (repo != null) {
+                    val aiResult = runCatching {
+                        repo.summarizeConversation(baseSummary.groupName, convMessages)
+                    }.getOrNull()
+                    if (aiResult != null && aiResult.providerUsed != "Local Offline Intelligence" && aiResult.answer.isNotBlank()) {
+                        baseSummary.copy(
+                            summaryText = aiResult.answer.trim(),
+                            generatedBy = aiResult.providerUsed
+                        )
+                    } else {
+                        baseSummary
+                    }
+                } else {
+                    baseSummary
+                }
+                database.summaryDao().insert(enriched)
+                generated.add(enriched)
             }
         }
         return generated

@@ -24,6 +24,7 @@ sealed class AppRoute(val route: String, val title: String) {
     data object Voice : AppRoute("voice", "Voice Assistant")
     data object Providers : AppRoute("providers", "AI Providers")
     data object Settings : AppRoute("settings", "Settings")
+    data object ThemeStudio : AppRoute("theme_studio", "Theme & Appearance")
     data object SetupWizard : AppRoute("setup_wizard", "Notification Setup")
 }
 

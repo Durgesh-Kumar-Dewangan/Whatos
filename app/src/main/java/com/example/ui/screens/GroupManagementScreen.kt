@@ -49,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,8 +66,6 @@ import com.example.ui.components.PriorityBadge
 import com.example.ui.components.ScreenTopBar
 import com.example.ui.components.SearchBarField
 import com.example.ui.theme.Dimensions
-import com.example.ui.theme.EmeraldBright
-import com.example.ui.theme.EmeraldPrimary
 import kotlinx.coroutines.flow.Flow
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -128,8 +125,8 @@ fun GroupManagementScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showAddDialog = true },
-                containerColor = EmeraldBright,
-                contentColor = Color.White,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 shape = CircleShape,
                 modifier = Modifier.testTag("groups_add_fab")
             ) {
@@ -289,7 +286,7 @@ fun GroupManagementScreen(
                                     val selected = currentConv.readingMode == mode.name
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = if (selected) EmeraldPrimary else MaterialTheme.colorScheme.surfaceVariant,
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                                         modifier = Modifier
                                             .weight(1f)
                                             .clip(RoundedCornerShape(12.dp))
@@ -305,7 +302,7 @@ fun GroupManagementScreen(
                                         Text(
                                             text = mode.displayName,
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                                         )
                                     }
@@ -323,7 +320,7 @@ fun GroupManagementScreen(
                             val selected = currentConv.priority == p.code
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (selected) EmeraldPrimary else MaterialTheme.colorScheme.surfaceVariant,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
                                     .clickable { onUpdateConversation(currentConv.copy(priority = p.code)) }
@@ -331,7 +328,7 @@ fun GroupManagementScreen(
                                 Text(
                                     text = p.code,
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                 )
                             }
@@ -364,7 +361,7 @@ fun GroupManagementScreen(
                             val selected = currentConv.digestIntervalMinutes == mins
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (selected) EmeraldPrimary else MaterialTheme.colorScheme.surfaceVariant,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
                                     .clickable { onUpdateConversation(currentConv.copy(digestIntervalMinutes = mins)) }
@@ -372,7 +369,7 @@ fun GroupManagementScreen(
                                 Text(
                                     text = "${mins}m",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                 )
                             }

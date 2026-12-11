@@ -30,11 +30,11 @@ class AppContainer(context: Context) {
     val processingPipeline: MessageProcessingPipeline by lazy {
         MessageProcessingPipeline(database, preferences, speechQueueManager)
     }
-    val digestGenerator: DigestGenerator by lazy {
-        DigestGenerator(database)
-    }
     val aiRepository: AiRepository by lazy {
         LocalGroundedAiRepository(database, preferences)
+    }
+    val digestGenerator: DigestGenerator by lazy {
+        DigestGenerator(database, aiRepository)
     }
     val demoDataSeeder: DemoDataSeeder by lazy {
         DemoDataSeeder(database)

@@ -5,8 +5,11 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,9 +21,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Download
@@ -53,9 +58,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.data.local.entity.ProcessingEventEntity
@@ -64,8 +71,10 @@ import com.example.ui.components.AssistantCard
 import com.example.ui.components.GreenSwitch
 import com.example.ui.components.ScreenTopBar
 import com.example.ui.navigation.AppRoute
-import com.example.ui.theme.Dimensions
-import com.example.ui.theme.EmeraldPrimary
+import com.example.ui.theme.AppIcons
+import com.example.ui.theme.AppThemePreset
+import com.example.ui.theme.LocalAppDesignStyle
+import com.example.ui.theme.ThemeColorMath
 
 @Composable
 fun SettingsPrivacyScreen(
@@ -77,6 +86,7 @@ fun SettingsPrivacyScreen(
     onBack: () -> Unit,
     onNavigate: (AppRoute) -> Unit,
     onSetDarkMode: (String) -> Unit,
+    onSelectThemePreset: (AppThemePreset) -> Unit,
     onUpdatePrivacy: (Boolean?, String?, String?, Int?, Int?, Boolean?, Boolean?) -> Unit,
     onEnableAppLock: (String) -> Unit,
     onDisableAppLock: () -> Unit,
@@ -87,6 +97,8 @@ fun SettingsPrivacyScreen(
     onWipeAll: () -> Unit
 ) {
     val context = LocalContext.current
+    val design = LocalAppDesignStyle.current
+    val activePreset = AppThemePreset.fromName(settings.themePreset)
     var showPinDialog by remember { mutableStateOf(false) }
     var showWipeConfirm by remember { mutableStateOf(false) }
     var showPrivacyDashboard by remember { mutableStateOf(false) }
@@ -112,10 +124,97 @@ fun SettingsPrivacyScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(horizontal = Dimensions.ScreenPadding, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(padding)
+                .testTag("settings_list"),
+            contentPadding = PaddingValues(horizontal = design.screenPadding, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(design.itemSpacing)
         ) {
+            // Theme & Appearance Studio Quick Picker Card
+            item {
+                AssistantCard(
+                    modifier = Modifier.fillMaxWidth().testTag("settings_theme_studio_row"),
+                    onClick = { onNavigate(AppRoute.ThemeStudio) }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(design.iconSize(40.dp))
+                                .clip(design.badgeShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.palette(),
+                                contentDescription = "Theme and Appearance",
+                                tint = design.readableAccentText,
+                                modifier = Modifier.size(design.iconSize(22.dp))
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Theme & Appearance",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "${activePreset.displayName} • Colors, shape, size & icons",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = AppIcons.chevronRight(),
+                            contentDescription = "Customize theme",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            AppThemePreset.entries.forEach { preset ->
+                                val selected = preset == activePreset && settings.customAccentArgb == 0L
+                                Box(
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .clip(CircleShape)
+                                        .background(preset.previewPrimary)
+                                        .border(
+                                            width = if (selected) 2.5.dp else 1.dp,
+                                            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                                            shape = CircleShape
+                                        )
+                                        .clickable { onSelectThemePreset(preset) }
+                                        .testTag("settings_quick_preset_${preset.name}"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (selected) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = preset.displayName,
+                                            tint = ThemeColorMath.resolveContrastOnColor(preset.previewPrimary),
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            text = "Customize",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = design.readableAccentText
+                        )
+                    }
+                }
+            }
+
             // Primary Grouped List Card matching Screen 10 in collage
             item {
                 AssistantCard(modifier = Modifier.fillMaxWidth()) {
@@ -131,8 +230,8 @@ fun SettingsPrivacyScreen(
                         icon = Icons.Default.NotificationsActive,
                         title = "Notification Access",
                         subtitle = "Capture WhatsApp notifications",
-                        trailingIcon = if (isNotificationAccessGranted) Icons.Default.CheckCircle else Icons.Default.Warning,
-                        trailingTint = if (isNotificationAccessGranted) EmeraldPrimary else MaterialTheme.colorScheme.error,
+                        trailingIcon = if (isNotificationAccessGranted) AppIcons.checkCircle() else AppIcons.warning(),
+                        trailingTint = if (isNotificationAccessGranted) design.readableAccentText else MaterialTheme.colorScheme.error,
                         onClick = { onNavigate(AppRoute.SetupWizard) },
                         testTag = "settings_notif_access_row"
                     )
@@ -163,7 +262,11 @@ fun SettingsPrivacyScreen(
                     SettingsRowItem(
                         icon = Icons.Default.Tune,
                         title = "AI Providers",
-                        subtitle = "Local engine, Gemini & proxy order",
+                        subtitle = if (settings.configuredByokMasks.isEmpty()) {
+                            "Local engine & BYOK API keys"
+                        } else {
+                            "Local engine & ${settings.configuredByokMasks.size} BYOK key(s) saved"
+                        },
                         onClick = { onNavigate(AppRoute.Providers) },
                         testTag = "settings_providers_row"
                     )
@@ -247,7 +350,7 @@ fun SettingsPrivacyScreen(
             item {
                 AssistantCard(modifier = Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Storage, contentDescription = null, tint = EmeraldPrimary)
+                        Icon(Icons.Default.Storage, contentDescription = null, tint = design.readableAccentText)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Data & Storage ($messageCount messages)", style = MaterialTheme.typography.titleMedium)
                     }
@@ -413,6 +516,7 @@ private fun SettingsRowItem(
     testTag: String,
     onClick: () -> Unit
 ) {
+    val design = LocalAppDesignStyle.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -422,7 +526,7 @@ private fun SettingsRowItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(icon, contentDescription = title, tint = EmeraldPrimary, modifier = Modifier.size(24.dp))
+        Icon(icon, contentDescription = title, tint = design.readableAccentText, modifier = Modifier.size(design.iconSize(24.dp)))
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

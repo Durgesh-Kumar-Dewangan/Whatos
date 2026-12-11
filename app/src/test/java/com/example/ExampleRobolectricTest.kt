@@ -6,10 +6,15 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
@@ -20,6 +25,7 @@ import com.example.domain.digest.DigestGenerator
 import com.example.domain.parser.ParsedMessageItem
 import com.example.domain.processing.MessageProcessingPipeline
 import com.example.security.KeystoreCryptoManager
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -54,6 +60,10 @@ class ExampleRobolectricTest {
 
     @After
     fun tearDown() {
+        runBlocking {
+            preferences.resetThemeAppearance()
+            preferences.clearProviderByokKey("gemini_firebase")
+        }
         inMemoryDb.close()
     }
 
@@ -206,5 +216,75 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("listener_status_banner").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("WhatsApp Connection Setup").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w412dp-h915dp-xxhdpi")
+    fun `theme studio switches presets and AI providers dialog saves and removes masked BYOK key`() {
+        composeTestRule.waitForIdle()
+
+        // Open Theme Studio via top bar palette icon
+        composeTestRule.onNodeWithTag("home_theme_btn").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("preset_card_FRESH_LIME").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("preset_card_FOREST_ORGANIC").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("preset_card_SKY_TASK_FLOW").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("preset_card_MONOCHROME_MINIMAL").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("theme_studio_list")
+            .performScrollToNode(hasTestTag("theme_reset_btn"))
+        composeTestRule.onNodeWithTag("theme_reset_btn").performClick()
+        composeTestRule.waitForIdle()
+        val dismissMatcher = SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss)
+        if (composeTestRule.onAllNodes(dismissMatcher).fetchSemanticsNodes().isNotEmpty()) {
+            composeTestRule.onAllNodes(dismissMatcher)[0].performSemanticsAction(SemanticsActions.Dismiss)
+            composeTestRule.waitForIdle()
+        }
+
+        // Navigate Home -> Setup Wizard -> Step 5 AI Providers (BYOK)
+        composeTestRule.onNodeWithTag("nav_home").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("home_list").performScrollToIndex(0)
+        composeTestRule.onNodeWithTag("listener_status_banner").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("wizard_list")
+            .performScrollToNode(hasTestTag("wizard_open_providers_btn"))
+        composeTestRule.waitForIdle()
+        if (composeTestRule.onAllNodes(dismissMatcher).fetchSemanticsNodes().isNotEmpty()) {
+            composeTestRule.onAllNodes(dismissMatcher)[0].performSemanticsAction(SemanticsActions.Dismiss)
+            composeTestRule.waitForIdle()
+        }
+        composeTestRule.onNodeWithTag("wizard_open_providers_btn").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("providers_topbar").assertIsDisplayed()
+
+        // Scroll to Gemini card and open full-width BYOK configuration sheet
+        composeTestRule.onNodeWithTag("providers_list")
+            .performScrollToNode(hasTestTag("provider_card_gemini_firebase"))
+        composeTestRule.onNodeWithTag("provider_configure_btn_gemini_firebase").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("byok_key_input").performScrollTo().performTextInput("AIzaExampleKey12345678")
+        composeTestRule.onNodeWithTag("byok_save_btn").performScrollTo().performClick()
+        composeTestRule.waitUntil(5_000L) {
+            composeTestRule.onAllNodesWithText("AIza••••5678", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Clean up saved test key so singleton DataStore stays default
+        if (composeTestRule.onAllNodes(dismissMatcher).fetchSemanticsNodes().isNotEmpty()) {
+            composeTestRule.onAllNodes(dismissMatcher)[0].performSemanticsAction(SemanticsActions.Dismiss)
+            composeTestRule.waitForIdle()
+        }
+        composeTestRule.onNodeWithTag("provider_configure_btn_gemini_firebase").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("byok_remove_btn").performScrollTo().performClick()
+        composeTestRule.waitUntil(5_000L) {
+            composeTestRule.onAllNodesWithText("AIza••••5678", substring = true)
+                .fetchSemanticsNodes().isEmpty()
+        }
     }
 }

@@ -27,6 +27,7 @@ import com.example.data.preferences.UserSettings
 import com.example.di.AppContainer
 import com.example.domain.ai.AiCitation
 import com.example.domain.ai.AiProviderInfo
+import com.example.domain.ai.ByokProviderClient
 import com.example.domain.ai.ProviderTestResult
 import com.example.domain.vault.DocumentInspectionHelper
 import com.example.receiver.ReminderAlarmReceiver
@@ -127,8 +128,8 @@ class MainViewModel(
         listOf(
             ChatTurn(
                 isUser = false,
-                text = "Ask me anything about your captured WhatsApp messages, shared files, deadlines, or pending tasks. All answers are grounded strictly in local history.",
-                noticeText = "Cloud Gemini AI requires Firebase. Currently running Local Offline Intelligence."
+                text = "Ask me anything about your captured WhatsApp messages, shared files, deadlines, or pending tasks. Answers stay grounded in your captured notification history.",
+                noticeText = "Running Local Offline Intelligence. Add your own API key in AI Providers anytime for live cloud AI."
             )
         )
     )
@@ -139,6 +140,9 @@ class MainViewModel(
 
     private val _providerTestResult = MutableStateFlow<ProviderTestResult?>(null)
     val providerTestResult: StateFlow<ProviderTestResult?> = _providerTestResult.asStateFlow()
+
+    private val _testingProviderId = MutableStateFlow<String?>(null)
+    val testingProviderId: StateFlow<String?> = _testingProviderId.asStateFlow()
 
     private val _statusFeedback = MutableStateFlow<String?>(null)
     val statusFeedback: StateFlow<String?> = _statusFeedback.asStateFlow()
@@ -591,12 +595,22 @@ class MainViewModel(
         }
     }
 
-    // AI Providers
+    // AI Providers (Local + Encrypted BYOK)
     fun setPrimaryProvider(providerId: String) {
         viewModelScope.launch {
-            val current = settings.value.enabledProviders + providerId
-            prefs.updateProviders(primaryId = providerId, enabledProviders = current)
-            _statusFeedback.value = "Primary provider updated"
+            val current = settings.value
+            val enabled = current.enabledProviders + providerId
+            prefs.updateProviders(primaryId = providerId, enabledProviders = enabled)
+            val info = providers.firstOrNull { it.id == providerId }
+            val name = info?.name ?: providerId
+            if (providerId != "local_offline" && providerId in current.configuredByokMasks) {
+                prefs.updatePrivacyAndRetention(cloudAiConsent = true)
+                _statusFeedback.value = "Primary AI set to $name (BYOK active)"
+            } else if (providerId != "local_offline") {
+                _statusFeedback.value = "Primary set to $name. Add your API key to enable live requests."
+            } else {
+                _statusFeedback.value = "Primary AI set to Local Offline Intelligence"
+            }
         }
     }
 
@@ -608,6 +622,57 @@ class MainViewModel(
                 (settings.value.enabledProviders - providerId).ifEmpty { setOf("local_offline") }
             }
             prefs.updateProviders(enabledProviders = updated)
+        }
+    }
+
+    fun saveProviderByokConfig(
+        providerId: String,
+        apiKey: String?,
+        model: String?,
+        baseUrl: String?,
+        promoteToPrimary: Boolean
+    ) {
+        val info = providers.firstOrNull { it.id == providerId } ?: return
+        val hasExistingKey = providerId in settings.value.configuredByokMasks
+        val trimmedKey = apiKey?.trim().orEmpty()
+        if (trimmedKey.isEmpty() && !hasExistingKey) {
+            _statusFeedback.value = "Enter an API key for ${info.name}"
+            return
+        }
+        val candidateUrl = baseUrl?.trim().orEmpty().ifBlank { info.defaultBaseUrl }
+        val urlError = ByokProviderClient.validateHttpsBaseUrl(candidateUrl)
+        if (urlError != null) {
+            _statusFeedback.value = urlError
+            return
+        }
+        val resolvedModel = model?.trim().orEmpty().ifBlank { info.defaultModel }
+        viewModelScope.launch {
+            prefs.saveProviderByokConfig(
+                providerId = providerId,
+                apiKey = trimmedKey.ifEmpty { null },
+                model = resolvedModel,
+                baseUrl = candidateUrl,
+                promoteToPrimary = promoteToPrimary
+            )
+            if (_providerTestResult.value?.providerId == providerId) {
+                _providerTestResult.value = null
+            }
+            _statusFeedback.value = if (promoteToPrimary) {
+                "${info.name} saved (encrypted) and set as primary"
+            } else {
+                "${info.name} configuration saved encrypted on device"
+            }
+        }
+    }
+
+    fun clearProviderByokKey(providerId: String) {
+        val info = providers.firstOrNull { it.id == providerId }
+        viewModelScope.launch {
+            prefs.clearProviderByokKey(providerId)
+            if (_providerTestResult.value?.providerId == providerId) {
+                _providerTestResult.value = null
+            }
+            _statusFeedback.value = "Removed API key for ${info?.name ?: providerId}"
         }
     }
 
@@ -628,14 +693,57 @@ class MainViewModel(
     }
 
     fun testProvider(providerId: String) {
+        if (_testingProviderId.value != null) return
         viewModelScope.launch {
-            _providerTestResult.value = aiRepo.testProviderConnection(providerId)
+            _testingProviderId.value = providerId
+            try {
+                _providerTestResult.value = aiRepo.testProviderConnection(providerId)
+            } finally {
+                _testingProviderId.value = null
+            }
         }
     }
 
     // Settings, Privacy, Demo, Backup
     fun setDarkMode(mode: String) {
         viewModelScope.launch { prefs.setDarkMode(mode) }
+    }
+
+    fun updateThemeAppearance(
+        themePreset: String? = null,
+        customAccentArgb: Long? = null,
+        customSecondaryArgb: Long? = null,
+        cardCornerDp: Float? = null,
+        buttonCornerDp: Float? = null,
+        fontScaleMultiplier: Float? = null,
+        iconScaleMultiplier: Float? = null,
+        spacingScaleMultiplier: Float? = null,
+        iconStyle: String? = null,
+        brandBadgeShape: String? = null,
+        surfaceStyle: String? = null
+    ) {
+        viewModelScope.launch {
+            prefs.updateThemeAppearance(
+                themePreset = themePreset,
+                customAccentArgb = customAccentArgb,
+                customSecondaryArgb = customSecondaryArgb,
+                cardCornerDp = cardCornerDp,
+                buttonCornerDp = buttonCornerDp,
+                fontScaleMultiplier = fontScaleMultiplier,
+                iconScaleMultiplier = iconScaleMultiplier,
+                spacingScaleMultiplier = spacingScaleMultiplier,
+                iconStyle = iconStyle,
+                brandBadgeShape = brandBadgeShape,
+                surfaceStyle = surfaceStyle
+            )
+        }
+    }
+
+    fun resetThemeAppearance() {
+        viewModelScope.launch {
+            prefs.resetThemeAppearance()
+            _statusFeedback.value = "Theme reset to Emerald Classic defaults"
+        }
     }
 
     fun updatePrivacySettings(

@@ -66,7 +66,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -81,9 +80,7 @@ import com.example.ui.components.AssistantCard
 import com.example.ui.components.GreenSwitch
 import com.example.ui.components.ScreenTopBar
 import com.example.ui.theme.Dimensions
-import com.example.ui.theme.EmeraldBright
-import com.example.ui.theme.EmeraldContainer
-import com.example.ui.theme.EmeraldPrimary
+import com.example.ui.theme.LocalAppDesignStyle
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -109,6 +106,7 @@ fun VoiceAssistantScreen(
     onUpdateSpeechSettings: (Float?, Float?, String?, Boolean?, String?) -> Unit
 ) {
     val context = LocalContext.current
+    val design = LocalAppDesignStyle.current
     val recognizer = remember { VoiceCommandRecognizer(context) }
     val recState by recognizer.state.collectAsState()
     var permissionDeniedNote by remember { mutableStateOf<String?>(null) }
@@ -182,13 +180,13 @@ fun VoiceAssistantScreen(
                                 .size(136.dp)
                                 .scale(pulseScale)
                                 .clip(CircleShape)
-                                .background(EmeraldContainer.copy(alpha = 0.6f))
+                                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f))
                         )
                         Box(
                             modifier = Modifier
                                 .size(92.dp)
                                 .clip(CircleShape)
-                                .background(Brush.linearGradient(listOf(EmeraldBright, EmeraldPrimary)))
+                                .background(Brush.linearGradient(design.bannerGradient))
                                 .clickable {
                                     if (recState.isListening) {
                                         recognizer.stopListening()
@@ -210,7 +208,7 @@ fun VoiceAssistantScreen(
                             Icon(
                                 imageVector = Icons.Default.Mic,
                                 contentDescription = "Tap to speak",
-                                tint = Color.White,
+                                tint = design.onBannerColor,
                                 modifier = Modifier.size(40.dp)
                             )
                         }
@@ -219,7 +217,7 @@ fun VoiceAssistantScreen(
                     Text(
                         text = if (recState.isListening) "Listening..." else "Tap to speak",
                         style = MaterialTheme.typography.titleMedium,
-                        color = EmeraldPrimary,
+                        color = design.readableAccentText,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
@@ -399,7 +397,7 @@ fun VoiceAssistantScreen(
                                 speechState.routeState.isWiredHeadsetConnected -> Icons.Default.Headphones
                                 else -> Icons.Default.SpeakerPhone
                             }
-                            Icon(routeIcon, contentDescription = null, tint = EmeraldPrimary)
+                            Icon(routeIcon, contentDescription = null, tint = design.readableAccentText)
                             Column {
                                 Text("Output: ${speechState.routeState.activeRouteLabel}", style = MaterialTheme.typography.titleSmall)
                                 Text("Pref: ${settings.audioOutputPreference}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -462,6 +460,7 @@ private fun VoiceCommandRowCard(
     testTag: String,
     onClick: () -> Unit
 ) {
+    val design = LocalAppDesignStyle.current
     AssistantCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -477,7 +476,7 @@ private fun VoiceCommandRowCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(icon, contentDescription = null, tint = EmeraldPrimary)
+                Icon(icon, contentDescription = null, tint = design.readableAccentText)
                 Text(label, style = MaterialTheme.typography.titleSmall)
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)

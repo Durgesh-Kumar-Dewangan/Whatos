@@ -56,7 +56,7 @@ import com.example.ui.components.FileTypeBadge
 import com.example.ui.components.ScreenTopBar
 import com.example.ui.components.SearchBarField
 import com.example.ui.theme.Dimensions
-import com.example.ui.theme.EmeraldPrimary
+import com.example.ui.theme.LocalAppDesignStyle
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -70,6 +70,7 @@ fun FilesLinksScreen(
     onAddManualDocument: (Uri) -> Unit
 ) {
     val context = LocalContext.current
+    val design = LocalAppDesignStyle.current
     var activeTab by remember { mutableStateOf("FILES") } // FILES, LINKS
     var typeFilter by remember { mutableStateOf("ALL") }
     var searchQuery by remember { mutableStateOf("") }
@@ -139,18 +140,18 @@ fun FilesLinksScreen(
         ) {
             // Segmented Tabs matching Screen 6 in collage: Files (N) | Links (N)
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = design.buttonShape,
                 color = MaterialTheme.colorScheme.surface,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(modifier = Modifier.padding(4.dp)) {
                     val filesSelected = activeTab == "FILES"
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (filesSelected) EmeraldPrimary else Color.Transparent,
+                        shape = design.buttonShape,
+                        color = if (filesSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(design.buttonShape)
                             .clickable {
                                 activeTab = "FILES"
                                 typeFilter = "ALL"
@@ -161,17 +162,17 @@ fun FilesLinksScreen(
                             Text(
                                 text = "Files (${attachments.size})",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = if (filesSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (filesSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                     val linksSelected = activeTab == "LINKS"
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (linksSelected) EmeraldPrimary else Color.Transparent,
+                        shape = design.buttonShape,
+                        color = if (linksSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(design.buttonShape)
                             .clickable {
                                 activeTab = "LINKS"
                                 typeFilter = "ALL"
@@ -182,7 +183,7 @@ fun FilesLinksScreen(
                             Text(
                                 text = "Links (${links.size})",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = if (linksSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (linksSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
