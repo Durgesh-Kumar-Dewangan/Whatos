@@ -76,6 +76,22 @@ object NotificationPermissionHelper {
             }
     }
 
+    fun openAppDetailsSettings(context: Context) {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = android.net.Uri.fromParts("package", context.packageName, null)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
+    fun requestRebindIfGranted(context: Context) {
+        if (!isNotificationAccessGranted(context)) return
+        runCatching {
+            val component = ComponentName(context, WhatsAppNotificationListenerService::class.java)
+            NotificationListenerService.requestRebind(component)
+        }
+    }
+
     fun isWhatsAppInstalled(context: Context): Boolean =
         isPackageInstalled(context, "com.whatsapp") || isPackageInstalled(context, "com.whatsapp.w4b")
 

@@ -50,6 +50,7 @@ class SpeechQueueManager(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var tts: TextToSpeech? = null
+    private var ttsInitFinished = false
     private val pendingQueue = ArrayDeque<SpeechItem>()
     private var currentItem: SpeechItem? = null
     private var lastCompletedItem: SpeechItem? = null
@@ -63,15 +64,24 @@ class SpeechQueueManager(
         runCatching {
             tts = TextToSpeech(context.applicationContext, this)
         }.onFailure {
+            ttsInitFinished = true
             _state.value = _state.value.copy(
                 isTtsReady = false,
-                statusMessage = "TTS initialization unavailable on this device"
+                statusMessage = "Android Text-to-Speech unavailable on this device"
             )
         }
     }
 
     override fun onInit(status: Int) {
+        ttsInitFinished = true
         if (status == TextToSpeech.SUCCESS) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                val attrs = android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_ASSISTANT)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+                tts?.setAudioAttributes(attrs)
+            }
             val locales = runCatching {
                 tts?.availableLanguages
                     ?.map { it.toLanguageTag() }
@@ -106,13 +116,21 @@ class SpeechQueueManager(
                     }
                 }
 
-                @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) {
+                override fun onError(utteranceId: String?, errorCode: Int) {
                     scope.launch {
+                        val failed = currentItem
                         currentItem = null
+                        if (failed != null) {
+                            recordHistory(failed, "FAILED")
+                        }
                         audioRoutingManager.abandonFocus()
                         processNext()
                     }
+                }
+
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) {
+                    onError(utteranceId, TextToSpeech.ERROR)
                 }
             })
 
@@ -121,11 +139,17 @@ class SpeechQueueManager(
                 availableLanguages = mergedLocales,
                 statusMessage = "Android TTS ready"
             )
+            scope.launch {
+                if (currentItem == null && pendingQueue.isNotEmpty() && !_state.value.isPaused) {
+                    processNext()
+                }
+            }
         } else {
             _state.value = _state.value.copy(
                 isTtsReady = false,
-                statusMessage = "TTS engine returned status $status"
+                statusMessage = "Text-to-Speech unavailable (status $status). Enable Speech Services in Android Settings."
             )
+            SpeechForegroundService.stop(context)
         }
     }
 
@@ -222,12 +246,15 @@ class SpeechQueueManager(
         }
     }
 
-    fun stopAll() {
+    fun stopAll(stopForegroundService: Boolean = true) {
         scope.launch {
             tts?.stop()
             pendingQueue.clear()
             currentItem = null
             audioRoutingManager.abandonFocus()
+            if (stopForegroundService) {
+                SpeechForegroundService.stop(context)
+            }
             _state.value = _state.value.copy(
                 isSpeaking = false,
                 currentTitle = null,
@@ -248,6 +275,7 @@ class SpeechQueueManager(
                 isSpeaking = false,
                 statusMessage = "Paused automatically during active phone call"
             )
+            SpeechForegroundService.stop(context)
             return
         }
 
@@ -262,6 +290,30 @@ class SpeechQueueManager(
                 lastSpokenText = lastCompletedItem?.text,
                 statusMessage = "Queue finished"
             )
+            SpeechForegroundService.stop(context)
+            return
+        }
+
+        val engine = tts
+        if (!ttsInitFinished) {
+            pendingQueue.addFirst(next)
+            _state.value = _state.value.copy(
+                isSpeaking = false,
+                queueSize = pendingQueue.size,
+                statusMessage = "Starting Android voice engine…"
+            )
+            return
+        }
+        if (engine == null || !_state.value.isTtsReady) {
+            recordHistory(next, "FAILED")
+            _state.value = _state.value.copy(
+                isSpeaking = false,
+                currentTitle = null,
+                currentText = null,
+                queueSize = pendingQueue.size,
+                statusMessage = "Android Text-to-Speech unavailable. Enable Speech Services in Settings."
+            )
+            SpeechForegroundService.stop(context)
             return
         }
 
@@ -288,33 +340,20 @@ class SpeechQueueManager(
             statusMessage = "Speaking: ${next.title}"
         )
 
-        val engine = tts
-        if (engine != null && _state.value.isTtsReady) {
-            engine.setSpeechRate(settings.speechSpeed)
-            engine.setPitch(settings.speechPitch)
-            val locale = Locale.forLanguageTag(settings.speechLanguage)
-            engine.language = locale
+        engine.setSpeechRate(settings.speechSpeed)
+        engine.setPitch(settings.speechPitch)
+        val locale = Locale.forLanguageTag(settings.speechLanguage)
+        engine.language = locale
 
-            val params = Bundle().apply {
-                putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, next.id)
-            }
-            val result = engine.speak(next.text, TextToSpeech.QUEUE_FLUSH, params, next.id)
-            if (result == TextToSpeech.ERROR) {
-                currentItem = null
-                recordHistory(next, "INTERRUPTED")
-                processNext()
-            }
-        } else {
-            // Headless/emulator fallback: still record spoken state cleanly without crashing
-            lastCompletedItem = next
+        val params = Bundle().apply {
+            putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, next.id)
+        }
+        val result = engine.speak(next.text, TextToSpeech.QUEUE_FLUSH, params, next.id)
+        if (result == TextToSpeech.ERROR) {
             currentItem = null
-            recordHistory(next, "COMPLETED")
-            _state.value = _state.value.copy(
-                isSpeaking = false,
-                lastSpokenTitle = next.title,
-                lastSpokenText = next.text,
-                statusMessage = "Spoken (TTS service unavailable in container): ${next.title}"
-            )
+            recordHistory(next, "FAILED")
+            audioRoutingManager.abandonFocus()
+            processNext()
         }
     }
 

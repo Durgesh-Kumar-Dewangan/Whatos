@@ -7,11 +7,14 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.WhatsAppAssistantApp
 
 class SpeechForegroundService : Service() {
 
@@ -21,14 +24,27 @@ class SpeechForegroundService : Service() {
         ensureChannel()
         val action = intent?.action
         if (action == ACTION_STOP) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            (applicationContext as? WhatsAppAssistantApp)
+                ?.container
+                ?.speechQueueManager
+                ?.stopAll(stopForegroundService = false)
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
 
-        val title = intent?.getStringExtra(EXTRA_TITLE) ?: "WhatsApp AI Voice Assistant"
+        val title = intent?.getStringExtra(EXTRA_TITLE) ?: "WhatsApp AI Assistant"
         val body = intent?.getStringExtra(EXTRA_BODY) ?: "Reading aloud your important updates"
-        startForeground(NOTIFICATION_ID, buildNotification(title, body))
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        } else {
+            0
+        }
+        runCatching {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(title, body), type)
+        }.onFailure {
+            stopSelf()
+        }
         return START_NOT_STICKY
     }
 
@@ -47,7 +63,7 @@ class SpeechForegroundService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_assistant)
             .setContentTitle(title)
             .setContentText(body)
             .setContentIntent(openIntent)

@@ -274,11 +274,15 @@ fun FilesLinksScreen(
                                     IconButton(
                                         onClick = {
                                             if (att.isLocallyAccessible && att.fileUri != null) {
+                                                val parsedUri = Uri.parse(att.fileUri)
+                                                val mimeType = context.contentResolver.getType(parsedUri) ?: "*/*"
                                                 val intent = Intent(Intent.ACTION_VIEW).apply {
-                                                    setDataAndType(Uri.parse(att.fileUri), "*/*")
+                                                    setDataAndType(parsedUri, mimeType)
                                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                 }
-                                                runCatching { context.startActivity(intent) }
+                                                runCatching {
+                                                    context.startActivity(Intent.createChooser(intent, "Open ${att.filename}"))
+                                                }
                                             } else {
                                                 targetAttachmentId = att.id
                                                 linkFileLauncher.launch(arrayOf("*/*"))

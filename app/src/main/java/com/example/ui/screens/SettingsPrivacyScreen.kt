@@ -145,7 +145,9 @@ fun SettingsPrivacyScreen(
                             val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
-                            runCatching { context.startActivity(intent) }
+                            runCatching { context.startActivity(intent) }.onFailure {
+                                com.example.service.NotificationPermissionHelper.openAppDetailsSettings(context)
+                            }
                         },
                         testTag = "settings_battery_row"
                     )

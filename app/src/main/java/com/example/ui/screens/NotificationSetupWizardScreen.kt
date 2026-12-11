@@ -111,7 +111,7 @@ fun NotificationSetupWizardScreen(
                 WizardStepCard(
                     stepNumber = 2,
                     title = "Open Android Notification Access",
-                    body = "Tap below to open system Notification Access settings, select WhatsApp AI Assistant, and allow access."
+                    body = "Tap below to open system Notification Access settings, select WhatsApp AI Assistant, and allow access. On Android 13+ sideloaded APKs, if the toggle is greyed out, open App Info → tap the top-right ⋮ menu → Allow restricted settings first."
                 ) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Button(
@@ -122,6 +122,13 @@ fun NotificationSetupWizardScreen(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Open Notification Access Settings")
                     }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = { NotificationPermissionHelper.openAppDetailsSettings(context) },
+                        modifier = Modifier.testTag("wizard_open_app_info_btn")
+                    ) {
+                        Text("Open App Info (Allow Restricted Settings)")
+                    }
                 }
             }
 
@@ -129,13 +136,19 @@ fun NotificationSetupWizardScreen(
                 WizardStepCard(
                     stepNumber = 3,
                     title = "Verify Live Permission State",
-                    body = "After returning to the app, verify the OS actually granted NotificationListenerService access."
+                    body = "After returning to the app, verify the OS actually granted NotificationListenerService access and trigger a live bind if needed."
                 ) {
                     Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedButton(onClick = onRefreshStatus, modifier = Modifier.testTag("wizard_verify_btn")) {
+                    OutlinedButton(
+                        onClick = {
+                            NotificationPermissionHelper.requestRebindIfGranted(context)
+                            onRefreshStatus()
+                        },
+                        modifier = Modifier.testTag("wizard_verify_btn")
+                    ) {
                         Icon(Icons.Default.Refresh, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Verify Permission Now")
+                        Text("Verify & Rebind Listener")
                     }
                 }
             }
